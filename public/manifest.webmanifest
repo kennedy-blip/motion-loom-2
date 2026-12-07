@@ -1,0 +1,10 @@
+{
+  "name": "Motion Loom Animation Studio",
+  "short_name": "Motion Loom",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b12",
+  "theme_color": "#090b12",
+  "description": "Offline-first keyframe animation studio",
+  "icons": []
+}
