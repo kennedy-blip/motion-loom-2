@@ -1,0 +1,7 @@
+{
+  "appId": "com.motionloom.app",
+  "appName": "Motion Loom",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": { "androidScheme": "https" }
+}
