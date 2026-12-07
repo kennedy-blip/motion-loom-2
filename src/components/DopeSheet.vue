@@ -1,0 +1,4 @@
+<script setup>
+defineProps({layers:Array,frame:Number});const emit=defineEmits(['seek','select'])
+</script>
+<template><section class="dope-sheet"><div class="sheet-title"><b>DOPE SHEET</b><span>00—03 SEC / 30 FPS</span></div><div v-for="layer in layers" :key="layer.id" class="track-row"><button class="track-name" @click="emit('select',layer.id)">{{layer.name}}</button><div class="track-lane" @click="emit('seek',Math.round($event.offsetX/$event.currentTarget.clientWidth*89))"><span v-for="key in layer.keyframes" :key="key.frame" class="diamond" :style="{left:(key.frame/89*100)+'%'}" @click.stop="emit('seek',key.frame)"></span><span class="playhead" :style="{left:(frame/89*100)+'%'}"></span></div></div></section></template>
