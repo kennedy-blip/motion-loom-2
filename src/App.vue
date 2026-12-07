@@ -1,0 +1,39 @@
+<script setup>
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useStudioStore } from './stores/studio'
+import StageCanvas from './components/StageCanvas.vue'
+import TransportBar from './components/TransportBar.vue'
+import DopeSheet from './components/DopeSheet.vue'
+import ModuleOrb from './components/ModuleOrb.vue'
+import { cubicBezier, springAt, cssLinear } from './engines/easingMirror'
+import { solveTwoBoneIK } from './engines/morphRigMirror'
+const studio=useStudioStore(), drawer=ref(''), role=ref('Animator'), mobile=ref(false), message=ref(''), stage=ref(null)
+const timecode=computed(()=>{const f=studio.frame;return `00:${String(Math.floor(f/30)).padStart(2,'0')}.${String(Math.floor((f%30)*100/30)).padStart(2,'0')} · f${f}`})
+let raf=0,last=0
+function tick(now){if(studio.playing){if(now-last>1000/30){studio.frame=(studio.frame+1)%90;last=now}}raf=requestAnimationFrame(tick)}
+function toggle(){studio.playing=!studio.playing}
+function keydown(e){if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.code==='Space'){e.preventDefault();toggle()}if(e.key==='ArrowLeft')studio.frame=Math.max(0,studio.frame-1);if(e.key==='ArrowRight')studio.frame=Math.min(89,studio.frame+1);if(e.key.toLowerCase()==='k')studio.addKeyframe();if(e.key.toLowerCase()==='u')stage.value?.toggleOnion?.()}
+function add(type){studio.addLayer(type);drawer.value=''}
+function exportCss(){const points=Array.from({length:21},(_,i)=>({x:i/20,y:cubicBezier(.25,.1,.25,1,i/20)}));download('motion-loom-easing.css',`@keyframes loom-motion { from { transform: translateX(0) } to { transform: translateX(100px) } }\n.loom-motion { animation: loom-motion 1s ${cssLinear(points)} both; }`)}
+function exportLottie(){const layers=studio.composition.layers.map((l,i)=>({ddd:0,ind:i+1,ty:4,nm:l.name,ks:{o:{a:0,k:100},r:{a:1,k:l.keyframes.map(k=>({t:k.frame,s:[k.rotation],e:[k.rotation],o:{x:0,y:0},i:{x:1,y:1}}))},p:{a:1,k:l.keyframes.map(k=>({t:k.frame,s:[k.x,k.y,0],e:[k.x,k.y,0],o:{x:0,y:0},i:{x:1,y:1}}))},a:{a:0,k:[0,0,0]},s:{a:0,k:[100,100,100]}},ao:0,shapes:[],ip:0,op:90,st:0,bm:0}));download('motion-loom.json',JSON.stringify({v:'5.5.0',fr:30,ip:0,op:90,w:960,h:540,nm:studio.composition.name,ddd:0,assets:[],layers},null,2),'application/json')}
+function download(name,data,type='text/plain'){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);message.value=`${name} exported`;setTimeout(()=>message.value='',2600)}
+function addIK(){const result=solveTwoBoneIK({x:160,y:220},{x:330,y:220},100,100);message.value=`IK solved · elbow ${Math.round(result.elbow.x)}, ${Math.round(result.elbow.y)}`}
+onMounted(()=>{studio.selectedId=studio.composition.layers[0].id;studio.setTheme(studio.theme);raf=requestAnimationFrame(tick);window.addEventListener('keydown',keydown);studio.persist()})
+onUnmounted(()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',keydown)})
+watch(()=>studio.composition,()=>studio.persist(),{deep:true})
+</script>
+<template>
+<div class="app-shell">
+<header class="topbar"><div class="brand"><span class="brand-mark">✳</span><b>MOTION<span>LOOM</span></b><small>STUDIO / 046</small></div><div class="top-actions"><button class="quiet" @click="mobile=!mobile">{{mobile?'Desktop':'Mobile frame'}}</button><select :value="studio.theme" @change="studio.setTheme($event.target.value)"><option value="obsidian">Obsidian</option><option value="daylight">Daylight</option><option value="darkroom">Darkroom</option><option value="eco">Eco-Glass</option></select><select v-model="role"><option>Animator</option><option>Motion Designer</option><option>Pipeline Director</option></select><button class="download-chip" @click="drawer='export'">Export ↗</button></div></header>
+<main class="workspace" :class="{'phone-mode':mobile}">
+<aside class="toolrail"><button v-for="tool in ['select','shape','pen','bone','puppet']" :key="tool" :class="{active:studio.tool===tool}" :title="tool" @click="studio.tool=tool">{{({select:'↖',shape:'◇',pen:'⌁',bone:'⌘',puppet:'✣'})[tool]}}</button></aside>
+<section class="stage-wrap"><div class="stage-meta"><span>ARTBOARD / 16:9</span><span>{{studio.composition.name}} <i>● LIVE</i></span><span>960 × 540</span></div><StageCanvas ref="stage" :frame="studio.frame" :layers="studio.composition.layers" :selected-id="studio.selectedId" @select="studio.select" @move="(id,p)=>{const l=studio.composition.layers.find(x=>x.id===id);if(l){l.x=p.x;l.y=p.y}}" /><div class="stage-hint">DRAG TO MOVE <span>·</span> SPACE TO PLAY <span>·</span> K TO KEYFRAME</div></section>
+<aside class="inspector"><div class="inspector-head"><span>OBJECT</span><span class="live-dot">●</span></div><template v-if="studio.selected"><h3>{{studio.selected.name}}</h3><label>POSITION X <input type="number" v-model.number="studio.selected.x"></label><label>POSITION Y <input type="number" v-model.number="studio.selected.y"></label><label>SCALE <input type="range" min=".2" max="2.5" step=".01" v-model.number="studio.selected.scale"></label><label>ROTATION <input type="range" min="-180" max="180" v-model.number="studio.selected.rotation"></label><label>OPACITY <input type="range" min="0" max="1" step=".01" v-model.number="studio.selected.opacity"></label><label>FILL <input type="color" v-model="studio.selected.color"></label><button class="wide-action" @click="studio.addKeyframe()">＋ Add keyframe <kbd>K</kbd></button></template><div class="inspector-foot">FRAME {{String(studio.frame).padStart(3,'0')}} / 090</div></aside>
+</main>
+<TransportBar :playing="studio.playing" :frame="studio.frame" :timecode="timecode" @toggle="toggle" @seek="studio.frame=$event" @expand="studio.expanded=!studio.expanded" />
+<DopeSheet v-if="studio.expanded" :layers="studio.composition.layers" :frame="studio.frame" @seek="studio.frame=$event" @select="studio.select" />
+<ModuleOrb @open="drawer=$event" />
+<div v-if="drawer" class="drawer-scrim" @click.self="drawer=''"><section class="module-drawer"><button class="close" @click="drawer=''">×</button><p class="eyebrow">MOTION LOOM / MODULE</p><h2>{{drawer.toUpperCase()}}</h2><template v-if="drawer==='stage'"><p>Build your composition with editable vector layers.</p><div class="button-grid"><button @click="add('ellipse')">＋ Ellipse</button><button @click="add('rect')">＋ Rectangle</button><button @click="add('star')">＋ Star</button></div></template><template v-else-if="drawer==='curves'"><p>Newton–Raphson cubic Bézier and closed-form spring evaluation.</p><div class="metric"><b>{{cubicBezier(.25,.1,.25,1,.5).toFixed(4)}}</b><span>Bezier at t = 0.5</span></div><div class="metric"><b>{{springAt(.25).value.toFixed(4)}}</b><span>Spring position at 250 ms</span></div><button @click="exportCss">Export CSS linear()</button></template><template v-else-if="drawer==='morph'"><p>Contour alignment and analytic two-bone inverse kinematics.</p><button @click="addIK">Run IK solve</button></template><template v-else-if="drawer==='audio'"><p>Audio capture and procedural beat simulation.</p><p class="status-pill">SIMULATOR AVAILABLE · 120 BPM</p><button @click="message='Beat simulator armed · demo signal ready'">Arm beat simulator</button></template><template v-else><p>Export your current composition and motion curves.</p><button @click="exportLottie">Download Lottie JSON</button><button @click="exportCss">Download CSS easing</button><button @click="download('motion-loom-project.json',JSON.stringify(studio.composition,null,2),'application/json')">Project backup JSON</button><p class="muted">Lottie shape paths are not yet emitted for every editor object. Review compatibility before production use.</p></template></section></div>
+<div v-if="message" class="toast">{{message}}</div>
+</div>
+</template>
