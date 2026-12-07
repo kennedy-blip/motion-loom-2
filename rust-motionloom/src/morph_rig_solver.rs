@@ -1,0 +1,3 @@
+#[derive(Clone,Copy,Debug,PartialEq)]pub struct Point{pub x:f64,pub y:f64}
+pub fn solve_two_bone(root:Point,target:Point,l1:f64,l2:f64,pole:f64)->(Point,Point){let dx=target.x-root.x;let dy=target.y-root.y;let d=(dx*dx+dy*dy).sqrt().max(1e-9);let r=d.min(0.999*(l1+l2));let ux=dx/d;let uy=dy/d;let a=(l1*l1-l2*l2+r*r)/(2.0*r);let h=(l1*l1-a*a).max(0.0).sqrt()*if pole<0.0{-1.0}else{1.0};(Point{x:root.x+ux*a-uy*h,y:root.y+uy*a+ux*h},Point{x:root.x+ux*r,y:root.y+uy*r})}
+#[cfg(test)]mod tests{use super::*;#[test]fn ik_mid_reach(){let(e,_)=solve_two_bone(Point{x:0.0,y:0.0},Point{x:141.42,y:0.0},100.0,100.0,1.0);assert!((e.x-70.71).abs()<0.1);assert!((e.y-70.71).abs()<0.1)}}
